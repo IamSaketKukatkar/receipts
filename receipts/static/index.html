@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Receipts — audit AI-written answers</title>
+  <meta name="description" content="Paste an AI-written answer. Receipts checks every factual claim against Wikipedia and every reference against Crossref and OpenAlex.">
+  <meta name="theme-color" content="#f5f1e8">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    // Resolve the theme before first paint so there is never a flash of the wrong one.
+    (function () {
+      var pref = "system";
+      try { pref = localStorage.getItem("receipts-theme") || "system"; } catch (e) {}
+      var dark = pref === "dark" || (pref === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var root = document.documentElement;
+      root.dataset.theme = dark ? "dark" : "light";
+      root.dataset.themePref = pref;
+      document.querySelector('meta[name="theme-color"]').content = dark ? "#181612" : "#f5f1e8";
+    })();
+  </script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231F1C17'/%3E%3Cpath d='M10 9h12M10 15h12M10 21h7' stroke='%23F5F1E8' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="masthead__inner">
+      <a class="wordmark" href="/" aria-label="Receipts, home">
+        <svg class="wordmark__mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="1" y="1" width="22" height="22" rx="6"/><path d="M7.5 8h9M7.5 12h9M7.5 16h5"/></svg>
+        <span>Receipts</span>
+      </a>
+      <div class="masthead__meta">
+        <fieldset class="theme-toggle" id="theme-toggle">
+          <legend class="visually-hidden">Colour theme</legend>
+          <label class="theme-toggle__option" title="Light">
+            <input type="radio" name="theme" value="light" aria-label="Light theme">
+            <span><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.2M8 13.3v1.2M1.5 8h1.2M13.3 8h1.2M3.4 3.4l.85.85M11.75 11.75l.85.85M3.4 12.6l.85-.85M11.75 4.25l.85-.85"/></svg></span>
+          </label>
+          <label class="theme-toggle__option" title="Dark">
+            <input type="radio" name="theme" value="dark" aria-label="Dark theme">
+            <span><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><path d="M13.2 9.6A5.5 5.5 0 0 1 6.4 2.8a5.5 5.5 0 1 0 6.8 6.8Z"/></svg></span>
+          </label>
+          <label class="theme-toggle__option" title="Match system">
+            <input type="radio" name="theme" value="system" aria-label="Match system theme">
+            <span><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 13.5h4"/></svg></span>
+          </label>
+        </fieldset>
+        <span class="meta-pill" id="judge-pill" title="Which verifier judges claims">
+          <span class="meta-pill__label">Judge</span>
+          <span id="judge-name">…</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main" class="page">
+    <!-- Compose view -->
+    <section class="compose" id="compose-view" aria-labelledby="compose-title">
+      <div class="intro">
+        <p class="eyebrow">AI answer auditor</p>
+        <h1 id="compose-title" class="display">Every claim, checked.<br>Every source, verified.</h1>
+        <p class="lede">Paste anything an AI wrote. Receipts splits it into factual claims, finds evidence on Wikipedia, and looks up each reference in Crossref and OpenAlex, then marks up the text like a careful reviewer would.</p>
+      </div>
+
+      <form class="sheet composer" id="compose-form" novalidate>
+        <label class="visually-hidden" for="input-text">Text to audit</label>
+        <textarea id="input-text" name="text" class="composer__input" rows="10" maxlength="20000"
+          placeholder="Paste a ChatGPT answer, an AI-written essay, or a paragraph with references…" required></textarea>
+
+        <div class="composer__bar">
+          <div class="segmented" role="radiogroup" aria-label="Evidence sources">
+            <label class="segmented__option">
+              <input type="radio" name="sources" value="live" checked>
+              <span>Live sources</span>
+            </label>
+            <label class="segmented__option">
+              <input type="radio" name="sources" value="demo">
+              <span>Recorded demo</span>
+            </label>
+          </div>
+          <div class="composer__actions">
+            <span class="char-count" id="char-count" aria-live="polite">0 / 20,000</span>
+            <button type="submit" class="button button--primary" id="audit-button">
+              Audit text
+              <kbd class="kbd" aria-hidden="true"><span class="kbd__mod">⌘</span>↵</kbd>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div class="examples" aria-labelledby="examples-title">
+        <h2 id="examples-title" class="section-label">Or start from an example</h2>
+        <ul class="examples__list" id="examples-list"></ul>
+      </div>
+
+      <ol class="how" aria-label="How it works">
+        <li><span class="how__num">01</span><div><strong>Extract</strong><p>Sentences become atomic claims. Opinions, hedges and filler are set aside, not judged.</p></div></li>
+        <li><span class="how__num">02</span><div><strong>Retrieve</strong><p>Each claim is matched to passages from Wikipedia. References go to Crossref and OpenAlex.</p></div></li>
+        <li><span class="how__num">03</span><div><strong>Judge</strong><p>Dates, figures and names are compared. Conflicts are flagged with the exact sentence that disagrees.</p></div></li>
+      </ol>
+    </section>
+
+    <!-- Results view -->
+    <section class="results" id="results-view" hidden aria-labelledby="results-title">
+      <div class="results__toolbar">
+        <button type="button" class="button button--ghost" id="back-button">
+          <svg viewBox="0 0 16 16" aria-hidden="true" class="icon"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg>
+          Edit text
+        </button>
+        <span class="toolbar-note" id="sources-note"></span>
+      </div>
+
+      <div class="results__grid">
+        <div class="results__main">
+          <header class="scorecard" aria-live="polite">
+            <h2 id="results-title" class="visually-hidden">Audit results</h2>
+            <div class="scorecard__score">
+              <span class="scorecard__number" id="score-number">—</span>
+              <span class="scorecard__outof">/100</span>
+            </div>
+            <div class="scorecard__body">
+              <p class="scorecard__grade" id="score-grade">Checking claims…</p>
+              <p class="scorecard__summary" id="score-summary">Retrieving evidence for each claim.</p>
+              <div class="progress" id="progress" role="progressbar" aria-label="Claims checked" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                <span class="progress__bar" id="progress-bar"></span>
+              </div>
+            </div>
+            <dl class="tally" id="tally">
+              <div class="tally__item" data-kind="supported"><dt>Supported</dt><dd id="count-supported">0</dd></div>
+              <div class="tally__item" data-kind="contradicted"><dt>Contradicted</dt><dd id="count-contradicted">0</dd></div>
+              <div class="tally__item" data-kind="unverifiable"><dt>Unverifiable</dt><dd id="count-unverifiable">0</dd></div>
+              <div class="tally__item" data-kind="references"><dt>References flagged</dt><dd id="count-references">0</dd></div>
+            </dl>
+          </header>
+
+          <article class="sheet document" aria-label="Your text, marked up">
+            <div class="document__head">
+              <h3 class="section-label">Marked-up text</h3>
+              <ul class="legend" aria-label="Legend">
+                <li><span class="swatch swatch--supported"></span>Supported</li>
+                <li><span class="swatch swatch--contradicted"></span>Contradicted</li>
+                <li><span class="swatch swatch--unverifiable"></span>Unverifiable</li>
+              </ul>
+            </div>
+            <div class="document__body" id="document-body"></div>
+            <p class="document__hint" id="document-hint">Select a highlighted passage to open its receipt. Use <kbd class="kbd">J</kbd> and <kbd class="kbd">K</kbd> to move between claims.</p>
+          </article>
+
+          <section class="sheet references" id="references" aria-labelledby="references-title" hidden>
+            <h3 class="section-label" id="references-title">References</h3>
+            <ul class="references__list" id="references-list"></ul>
+          </section>
+
+          <details class="skipped" id="skipped" hidden>
+            <summary><span id="skipped-summary">Sentences not checked</span></summary>
+            <ul class="skipped__list" id="skipped-list"></ul>
+          </details>
+        </div>
+
+        <aside class="panel" id="panel" aria-labelledby="panel-title" tabindex="-1">
+          <div class="panel__scrim" id="panel-scrim" aria-hidden="true"></div>
+          <div class="panel__card" id="panel-card">
+            <div class="panel__header">
+              <h3 class="section-label" id="panel-title">Receipt</h3>
+              <div class="panel__nav">
+                <button type="button" class="icon-button" id="prev-claim" aria-label="Previous item"><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5"/></svg></button>
+                <button type="button" class="icon-button" id="next-claim" aria-label="Next item"><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5"/></svg></button>
+                <button type="button" class="icon-button panel__close" id="close-panel" aria-label="Close receipt"><svg viewBox="0 0 16 16" class="icon" aria-hidden="true"><path d="m4 4 8 8M12 4l-8 8"/></svg></button>
+              </div>
+            </div>
+            <div class="panel__content" id="panel-content" aria-live="polite"></div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <footer class="colophon">
+    <p>Evidence from Wikipedia, Crossref and OpenAlex. Verdicts are a starting point for review, not a final word.</p>
+    <a href="/api/docs">API</a>
+  </footer>
+
+  <div class="toast" id="toast" role="alert" hidden></div>
+  <script src="/static/app.js" type="module"></script>
+</body>
+</html>
