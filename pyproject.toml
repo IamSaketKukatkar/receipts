@@ -8,6 +8,7 @@ version = "1.0.0"
 description = "Audit AI-written text: check every claim against Wikipedia and every reference against Crossref and OpenAlex."
 readme = "README.md"
 license = "MIT"
+authors = [{ name = "Saket Kukatkar" }]
 requires-python = ">=3.11"
 keywords = ["fact-checking", "llm-evaluation", "hallucination", "citations", "fastapi"]
 classifiers = [

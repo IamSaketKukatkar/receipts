@@ -38,6 +38,8 @@ Results stream to the browser over Server-Sent Events, so claims light up one by
 
 ## Quick start
 
+> Full step-by-step setup (Windows too, offline demo, connecting an optional LLM, troubleshooting) is in **[SETUP.md](SETUP.md)**.
+
 ```bash
 git clone <this repo> receipts && cd receipts
 python -m venv .venv && source .venv/bin/activate
